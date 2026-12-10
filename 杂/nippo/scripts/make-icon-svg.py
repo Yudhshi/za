@@ -1,5 +1,5 @@
 """Yudh icon 「30/30」: a clock sprayed on a concrete wall, the sit half grey and the stand half teal.
-gen(tier) -> SVG text, 1024 viewBox. Tiers: mac / mac-small / mac-tiny (macOS grid) and win / win-small / win-tiny (Windows)."""
+gen(tier) -> SVG text, 1024 viewBox. Tiers: mac / mac-small / mac-tiny (macOS grid)."""
 import math, pathlib, random, sys
 
 TEAL, ORANGE, BLACK = "#12e9d3", "#ff6412", "#161615"
@@ -9,7 +9,6 @@ C = 512
 # 板(角丸の地)の位置と半径。mac は macOS のアイコン格子(1024 の中に 824 角)
 PLATES = {
     "mac": (100, 185), "mac-small": (100, 185), "mac-tiny": (100, 185),
-    "win": (28, 210), "win-small": (16, 170), "win-tiny": (0, 150),
 }
 
 DEFS = """    <filter id="spray" x="-6%" y="-6%" width="112%" height="112%">
@@ -88,7 +87,7 @@ def simple(hub=True):
 def gen(tier):
     inset, radius = PLATES[tier]
     size = 1024 - 2 * inset
-    detail = tier in ("mac", "win")
+    detail = tier == "mac"
     shadow = tier == "mac"
     # 中身は mac の板(824)/ 小さい板(992)を基準に描いて、板の大きさに合わせて拡大縮小する
     k = size / (824 if detail else 992)
@@ -126,12 +125,11 @@ def gen(tier):
 
 
 if __name__ == "__main__":
-    # python3 scripts/make-icon-svg.py [出力先]  → 既定は Resources/AppIcon/ に 6 枚:
-    #   AppIcon.svg(mac。64px 以上)、AppIcon-small.svg(mac の 32px と 16・32pt の @2x)、AppIcon-tiny.svg(mac の 16px)、
-    #   win.svg(64px 以上)、win-small.svg(32–48px)、win-tiny.svg(16–24px = 通知領域)
-    # そのあと node scripts/make-icon.mjs で AppIcon.icns と ../yudh-win/app/src-tauri/icons/ の png・icon.ico を作る
+    # python3 scripts/make-icon-svg.py [出力先]  → 既定は Resources/AppIcon/ に 3 枚:
+    #   AppIcon.svg(mac。64px 以上)、AppIcon-small.svg(mac の 32px と 16・32pt の @2x)、AppIcon-tiny.svg(mac の 16px)
+    # そのあと node scripts/make-icon.mjs で AppIcon.icns を作る
     d = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent / "Resources/AppIcon"
-    names = {"mac": "AppIcon.svg", "mac-small": "AppIcon-small.svg", "mac-tiny": "AppIcon-tiny.svg", "win": "win.svg", "win-small": "win-small.svg", "win-tiny": "win-tiny.svg"}
+    names = {"mac": "AppIcon.svg", "mac-small": "AppIcon-small.svg", "mac-tiny": "AppIcon-tiny.svg"}
     for tier, name in names.items():
         (d / name).write_text(gen(tier))
     print("wrote", ", ".join(names.values()), "to", d)

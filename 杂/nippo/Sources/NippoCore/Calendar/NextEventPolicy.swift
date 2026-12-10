@@ -16,36 +16,6 @@ public enum NextEventPolicy {
             .min(by: { $0.start < $1.start })
     }
 
-    /// 件名にキーワードのどれかを含む、まだ終わっていない最初の予定(全角/半角・大小文字は区別しない)
-    public static func nextMatching(_ keywords: [String], in events: [MeetingEvent],
-                                    now: Date) -> MeetingEvent? {
-        let fold: (String) -> String = {
-            $0.folding(options: [.caseInsensitive, .widthInsensitive], locale: Locale(identifier: "ja_JP"))
-        }
-        let words = keywords.map(fold).filter { !$0.isEmpty }
-        guard !words.isEmpty else { return nil }
-        return events
-            .filter { e in e.end > now && words.contains { fold(e.title).contains($0) } }
-            .min(by: { $0.start < $1.start })
-    }
-
-    /// 先の予定までの大きな数字と単位:「開催中」「25 / 分後」「2 / 時間後」「明日」「4 / 日後」
-    public static func dayCountdown(to start: Date, now: Date,
-                                    calendar: Calendar = .current) -> (value: String, unit: String) {
-        guard start > now else { return ("进行中", "") }
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
-                                           to: calendar.startOfDay(for: start)).day ?? 0
-        switch days {
-        case 0:
-            let minutes = max(1, Int(ceil(start.timeIntervalSince(now) / 60)))
-            return minutes < 60 ? ("\(minutes)", "分钟后") : ("\(minutes / 60)", "小时后")
-        case 1:
-            return ("明天", "")
-        default:
-            return ("\(days)", "天后")
-        }
-    }
-
     /// 「定例MTGまで 5分」/ 60分以上は「定例MTGまで 1:23」。次の会議がなければ nil。
     /// 分は切り上げ(残り 4:30 → 「まで 5分」)。タイトルは maxTitleLength で省略。
     public static func statusTitle(events: [MeetingEvent], now: Date,

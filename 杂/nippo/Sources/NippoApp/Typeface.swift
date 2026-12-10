@@ -143,22 +143,11 @@ enum Typeface {
 // MARK: - 文字の役割(tokens.json の type.*)
 
 /// 画面で使う文字の役割。大きな模板字(大数字・喊声・曜日・章)は素材の精灵で組むので、ここにあるのは本物の文字だけ。
-/// 会議名・日程・タスクのように日本語が混ざりうるものは TypeRole.title(for:) / body(for:) と .typesetting(for:) を使う
+/// 会議名・日程のように日本語が混ざりうるものは TypeRole.title(for:) / body(for:) と .typesetting(for:) を使う
 enum TypeRole {
     /// 14:00–15:00、3:12(Archivo 900 / wdth 108 / 等幅数字)
     static let time = Typeface.archivo(17, weight: 900, width: 108, tnum: true)
-    /// 単語(storey)
-    static let word = Typeface.archivo(68, weight: 800, width: 100)
-    /// 考点词(reserve)
-    static let quizWord = Typeface.archivo(56, weight: 800, width: 100)
-    /// /ˈstɔːri/(Archivo に IPA が無いので系统字体。字面は Archivo 500 に近い SF)
-    static let ipa = Font.system(size: 17, weight: .medium)
-    /// 例文(欧文のみ・斜体)
-    static let example = Typeface.archivo(16, weight: 500, width: 100, italic: true)
-    /// 聴写の入力欄・判定の字
-    static let input = Typeface.archivo(20, weight: 600, width: 100)
-    static let letter = Typeface.archivo(26, weight: 600, width: 100)
-    /// 坐站小窓のつまみ(STAND UP / STRETCH / SIT DOWN)
+    /// 坐站小窓のつまみ(STAND UP / SIT DOWN / MEETING)
     static let tape = Typeface.archivo(12, weight: 800, width: 112)
     /// 小さな札の欧文(CLEAR / NEW / B1)
     static let tagLatin = Typeface.archivo(12, weight: 900, width: 112)
@@ -167,23 +156,17 @@ enum TypeRole {
     static let boardLabelNow = Typeface.mono(12, weight: 700)
     /// 回数・時刻(12/20、12:30)
     static let count = Typeface.mono(12, weight: 700)
-    /// キーの説明(⌘Z / Space / ⏎ ⌫ は JetBrains Mono に無いので系统の等幅)
-    static let keycap = Font.system(size: 12, weight: .bold, design: .monospaced)
 
     /// 站起来了吗？
     static let titleZh = Typeface.mixed(30, weight: 900)
-    /// 楼层
-    static let definition = Typeface.mixed(32, weight: 900)
-    /// 加入会议 / 显示释义
+    /// 加入会议
     static let button = Typeface.mixed(17, weight: 900)
-    /// 中文の本文(日程・タスクは body(for:))
+    /// 中文の本文(日程は body(for:))
     static let body = Typeface.mixed(15, weight: 500)
     /// 補足(已结束・ヒント)
     static let caption = Typeface.mixed(12.5, weight: 600)
-    /// 区切りの一行(任务 2)
+    /// 区切りの一行(日程 3)
     static let sectionCaption = Typeface.mixed(12, weight: 600)
-    /// タブ
-    static let tab = Typeface.mixed(14, weight: 700)
 
     /// 中文の見出し(卡の中の短い題)。会議名は title(for:)
     static let cardTitle = Typeface.mixed(20, weight: 700)

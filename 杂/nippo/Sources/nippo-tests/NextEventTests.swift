@@ -56,46 +56,6 @@ func runNextEventTests() {
         T.expectEqual(NextEventPolicy.statusTitle(events: [], now: now1), nil)
     }
 
-    T.run("nextMatching: first unfinished event containing a keyword, width-insensitive") {
-        let now = tokyoDate(2026, 7, 10, 12, 0)
-        func day(_ d: Int, _ title: String, _ h: Int = 14) -> MeetingEvent {
-            MeetingEvent(id: "\(d)-\(title)", title: title,
-                         start: tokyoDate(2026, 7, d, h, 0), end: tokyoDate(2026, 7, d, h + 1, 0),
-                         attendees: [], isAllDay: false)
-        }
-        let events = [day(9, "シャチョケン(先週)"), day(17, "ｼｬﾁｮｹﾝ 事例"), day(14, "シャチョケン"),
-                      day(11, "定例")]
-        T.expectEqual(NextEventPolicy.nextMatching(["シャチョケン"], in: events, now: now)?.id,
-                      "14-シャチョケン")
-        T.expectEqual(NextEventPolicy.nextMatching(["シャチョケン"], in: [day(17, "ｼｬﾁｮｹﾝ 事例")],
-                                                   now: now)?.id, "17-ｼｬﾁｮｹﾝ 事例", "half-width kana")
-        T.expectEqual(NextEventPolicy.nextMatching([""], in: events, now: now)?.id, nil)
-        // 既定のキーワードで、正式名の件名(26卒_新卒社長研修)に当たる
-        T.expectEqual(NextEventPolicy.nextMatching(["新卒社長研修", "シャチョケン"],
-                                                   in: [day(11, "定例"), day(16, "26卒_新卒社長研修")],
-                                                   now: now)?.id, "16-26卒_新卒社長研修")
-    }
-
-    T.run("dayCountdown: minutes, hours, tomorrow, days, running") {
-        let now = tokyoDate(2026, 7, 10, 12, 0)
-        func c(_ d: Date) -> String {
-            let r = NextEventPolicy.dayCountdown(to: d, now: now, calendar: tokyoCalendar)
-            return r.value + r.unit
-        }
-        T.expectEqual(c(tokyoDate(2026, 7, 10, 12, 25)), "25分钟后")
-        T.expectEqual(c(tokyoDate(2026, 7, 10, 14, 30)), "2小时后")
-        T.expectEqual(c(tokyoDate(2026, 7, 11, 9, 0)), "明天")
-        T.expectEqual(c(tokyoDate(2026, 7, 14, 9, 0)), "4天后")
-        T.expectEqual(c(tokyoDate(2026, 7, 10, 11, 0)), "进行中")
-    }
-}
-
-func runHeroPolicyTests() {
-    print("HeroPolicy")
-    let base = tokyoDate(2026, 10, 1, 14, 0)
-    let e = MeetingEvent(id: "m", title: "Design review", start: base, end: base.addingTimeInterval(3600),
-                         attendees: [], isAllDay: false)
-
     T.run("phase: calm until 10 min before, event, 00 for the first minute, event, ended") {
         T.expectEqual(HeroPolicy.phase(for: e, now: base.addingTimeInterval(-601)), .calm)
         T.expectEqual(HeroPolicy.phase(for: e, now: base.addingTimeInterval(-600)), .event)

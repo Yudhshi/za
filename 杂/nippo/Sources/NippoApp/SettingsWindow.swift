@@ -26,8 +26,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let host = NSHostingController(
-            rootView: SettingsView(coordinator: coordinator, settings: coordinator.settings,
-                                   english: coordinator.english))
+            rootView: SettingsView(coordinator: coordinator, settings: coordinator.settings))
         let window = NSWindow(contentViewController: host)
         window.title = "Yudh 设置"
         window.styleMask = [.titled, .closable, .miniaturizable]
@@ -38,13 +37,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        // 日课の窓がまだ開いていれば Dock と ⌘-Tab に残す
         DockPresence.update(closing: window)
     }
 }
 
-/// 設定・日课の窓(タイトルのある普通の窓)が 1 つでも開いていれば(Dock にしまってあっても)通常のアプリ、
-/// 無くなったら常駐アプリ(Dock に出ない)に戻す。片方を閉じても、もう片方が開いていれば Dock と ⌘-Tab から消さない
+/// 設定の窓(タイトルのある普通の窓)が開いていれば(Dock にしまってあっても)通常のアプリ、
+/// 無くなったら常駐アプリ(Dock に出ない)に戻す
 @MainActor
 enum DockPresence {
     static func update(closing: NSWindow?) {

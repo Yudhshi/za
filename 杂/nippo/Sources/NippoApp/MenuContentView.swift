@@ -2,22 +2,13 @@ import AppKit
 import SwiftUI
 import NippoCore
 
-/// パネルのタブ(開き直しても前回のタブ)
-enum PanelTab: String {
-    case today, english
-
-    /// UserDefaults の保存先(英語タブの「回到今日」も同じ値を書く)
-    static let storageKey = "panelTab"
-}
-
 /// メニューパネル本体(2026-10 v12.1「Stencil Turf」夜版)。夜の浇筑混凝土の墙に、焼いた喷块・遮块・模板字を置き、文字は本物。
-/// 上から「いま大事な順」:表头(曜日の模板字・已工作・今日 / 英语)→ 接缝 → 主角卡(静 = 黒漆 + 曜日の神兽、動 = 青の満喷 + 垂れ、
-/// 00 = 橙)→ 盤面(設定の上下班時間を 15 分ごと)→ 日程 → 接缝 → 任务 → 底栏(模板アイコン + 文字)。
+/// 上から「いま大事な順」:表头(曜日の模板字)→ 接缝 → 主角卡(静 = 黒漆 + 曜日の神兽、動 = 青の満喷 + 垂れ、
+/// 00 = 橙)→ 盤面(設定の上下班時間を 15 分ごと)→ 日程 → 底栏(模板アイコン + 文字)。
 /// 窓は画面の中央に浮き、曜日を掴んで動かせる(MainPanelController)。
-/// OOUI:会議・タスク・単語という「もの」を一覧から選び、そのものに付いた操作をする。画面の文字は中国語、喊声は英語の模板字
+/// OOUI:会議という「もの」を一覧から選び、そのものに付いた操作をする。画面の文字は中国語、喊声は英語の模板字
 struct MenuContentView: View {
     @ObservedObject var coordinator: AppCoordinator
-    @AppStorage(PanelTab.storageKey) private var tab: PanelTab = .today
     @State private var contentHeight: CGFloat = 360
     /// 今日の日程で選んだ会議(nil = 次の会議)
     @State private var selectedMeetingID: String?
@@ -28,7 +19,7 @@ struct MenuContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TodayHeader(coordinator: coordinator, english: coordinator.english, tab: $tab)
+            TodayHeader(coordinator: coordinator)
                 .padding(.leading, Turf.panelPadding.leading)
                 .padding(.trailing, Turf.panelPadding.trailing)
                 .padding(.top, Turf.panelPadding.top)
@@ -44,17 +35,7 @@ struct MenuContentView: View {
             // 主角卡の飛沫(bleed:上 14・左 14・右 24 まで)は、この内側の余白(上 14・左右 24)に収まる。
             // ScrollView の切り抜きはそのまま(スクロールしたとき表头・継ぎ目・底栏に重ならないように)
             ScrollView {
-                Group {
-                    switch tab {
-                    case .today:
-                        TodayView(coordinator: coordinator, selectedMeetingID: $selectedMeetingID)
-                    case .english:
-                        VStack(alignment: .leading, spacing: 0) {
-                            TodayMeetingStrip(coordinator: coordinator)
-                            EnglishView(english: coordinator.english)
-                        }
-                    }
-                }
+                TodayView(coordinator: coordinator, selectedMeetingID: $selectedMeetingID)
                 .padding(.leading, Turf.panelPadding.leading)
                 .padding(.trailing, Turf.panelPadding.trailing)
                 .padding(.top, TodayLayout.heroBleedTop)
@@ -85,13 +66,7 @@ struct MenuContentView: View {
         .onAppear {
             selectedMeetingID = nil
             coordinator.refreshTodayEvents()
-            coordinator.refreshShachoken(force: true)
-            coordinator.english.loadIfNeeded()
         }
-        .onChange(of: tab) { _, newTab in
-            if newTab == .english { coordinator.english.loadIfNeeded() }
-        }
-        .onDisappear { coordinator.english.panelClosed() }
     }
 }
 
@@ -121,11 +96,9 @@ private enum TodayLayout {
     static let unitGap: CGFloat = 16
     /// 今日も明日も会議がない / 日历の権限がない:短い黒漆の卡
     static let shortHeroHeight: CGFloat = 150
-    /// 区切りの一行(日程 3 / 任务 2)の高さと左の余白
+    /// 区切りの一行(日程 3)の高さと左の余白
     static let captionRow: CGFloat = 24
     static let captionInset: CGFloat = 12
-    /// 日程と任务のあいだ(継ぎ目はこの中)
-    static let seamGap: CGFloat = 18
 }
 
 /// 今日パネルで繰り返し使う字(Typeface は引数ごとに記憶するので、ここは名前を付けるだけ)
@@ -138,8 +111,6 @@ private enum TodayFont {
     static let footerDigits = Typeface.mono(14, weight: 700)
     /// 日程の時刻(等幅)
     static let scheduleTime = Typeface.mono(15, weight: 700)
-    /// 上班時刻の入力欄
-    static let workInput = Typeface.archivo(15, weight: 700, width: 100, tnum: true)
 }
 
 /// 主角卡の動き(motion.png の 02 / 03。どのコマも焼いた遮罩 + 交差フェード。減らす動きでは最後の絵だけ)
@@ -163,22 +134,15 @@ private func todayPanelClock(_ date: Date) -> String {
     return String(format: "%d:%02d", c.hour ?? 0, c.minute ?? 0)
 }
 
-// MARK: - 表头:曜日・已工作・タブ
+// MARK: - 表头:曜日
 
 /// 曜日は英語の大文字の模板字だけ(TUESDAY、二遍喷の错版は精灵に焼いてある)。月日はどこにも出さない
 private struct TodayHeader: View {
     @ObservedObject var coordinator: AppCoordinator
-    @ObservedObject var english: EnglishCoordinator
-    @Binding var tab: PanelTab
-    @State private var workError: String?
-    /// 上班時刻を書き換え中(入力欄の分だけ横が要るので、表头が曜日の大きさを決めるのに使う)
-    @State private var workEditing = false
     static let weekday = Date.FormatStyle(locale: Theme.weekdayLocale).weekday(.wide)
 
     var body: some View {
         let name = Date().formatted(Self.weekday)
-        // 今日の 20 問が終わったら、数の代わりに模板の ✓
-        let englishDone = english.loaded && english.todayCount >= EnglishCoordinator.dailyGoal
         let dayStencil = weekdayStencil(name)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 14) {
@@ -189,17 +153,6 @@ private struct TodayHeader: View {
                     .background(WindowDragArea())
                     .help("拖动这里可以移动窗口")
                 Spacer(minLength: 8)
-                // 英語タブでは入力欄を出さない(数字キーの操作と取り合わないように)
-                TodayWorkTime(coordinator: coordinator, allowsInput: tab == .today, error: $workError,
-                              editing: $workEditing) {
-                    tab = .today
-                }
-                StencilTabs(items: [
-                    TabItem(value: PanelTab.today, title: "今日", shortcut: "1"),
-                    TabItem(value: PanelTab.english, title: "英语",
-                            badge: english.loaded && !englishDone ? english.remainingTotal : nil,
-                            shortcut: "2", done: englishDone),
-                ], selection: $tab)
             }
             .frame(height: Turf.topRow)
             if let reason = coordinator.quietReasonToday {
@@ -208,28 +161,16 @@ private struct TodayHeader: View {
                     .foregroundStyle(Palette.textSecondary)
                     .help("今天是\(reason)：会议提醒和站立提醒都已暂停")
             }
-            if let workError, tab == .today {
-                Text(workError)
-                    .font(TypeRole.caption)
-                    .foregroundStyle(Palette.text)
-            }
         }
     }
 
-    /// 曜日の模板字と倍率。WEDNESDAY や入力欄で 1 行に入らないときだけ縮める。
+    /// 曜日の模板字と倍率。1 行に入らないときだけ縮める。
     /// 0.85 より縮めるなら 0.8 倍に焼いた -s を 0.85〜1 倍で使う(喷粒を潰さない。基線は StencilWord が倍率ごと合わせる)。
     /// -s が無ければ元の字を 0.7 まで縮める
     private func weekdayStencil(_ name: String) -> (id: String, scale: CGFloat) {
         let id = "day-\(name.lowercased())-white-night"
         let natural = Baked.asset(id)?.layoutSize.width ?? CGFloat(name.count) * 28
-        let work: CGFloat
-        if coordinator.workBeganAt == nil {
-            work = tab == .today ? 86 : 80
-        } else {
-            work = workEditing && tab == .today ? 130 : 96
-        }
-        // 間隔 14 × 2 と標籤(数字 3 桁まで)を引いた残り
-        let budget = Turf.contentWidth - 28 - 136 - work
+        let budget = Turf.contentWidth
         guard natural > 0 else { return (id, 1) }
         let fitted = min(1, budget / natural)
         let small = "\(id)-s"
@@ -237,96 +178,6 @@ private struct TodayHeader: View {
             return (small, max(0.85, min(1, budget / smallWidth)))
         }
         return (id, max(0.7, fitted))
-    }
-}
-
-/// 工作时间(出勤時刻は手入力。勤怠システムとは連携しない)。小さく 1 行で。
-/// 入力済みなら「已工作 3:12」(押すと修正)、未入力なら今日タブではその場に小さな入力欄(焼いた遮喷の枠)
-private struct TodayWorkTime: View {
-    @ObservedObject var coordinator: AppCoordinator
-    let allowsInput: Bool
-    @Binding var error: String?
-    /// 書き換え中(表头が幅を計るので親が持つ)
-    @Binding var editing: Bool
-    let showToday: () -> Void
-    @State private var input = ""
-    static let time = Date.FormatStyle(date: .omitted, time: .shortened, locale: Theme.locale)
-
-    var body: some View {
-        if let began = coordinator.workBeganAt, !(editing && allowsInput) {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                Button {
-                    input = ""
-                    error = nil
-                    editing = true
-                    showToday()
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("已工作")
-                            .font(TypeRole.sectionCaption)
-                            .foregroundStyle(Palette.textSecondary)
-                        Text(Self.clock(context.date.timeIntervalSince(began)))
-                            .font(TypeRole.time)
-                            .foregroundStyle(Palette.text)
-                    }
-                    .fixedSize()
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("\(began.formatted(Self.time)) 上班，已工作 \(WorkStart.durationText(from: began, to: context.date))。点击修改上班时间")
-            }
-        } else if !allowsInput {
-            Button(action: showToday) {
-                Text("填写上班时间")
-                    .font(TypeRole.caption)
-                    .foregroundStyle(Palette.textSecondary)
-                    .fixedSize()
-            }
-            .buttonStyle(.plain)
-            .help("去「今日」填写上班时间")
-        } else {
-            HStack(alignment: .center, spacing: 6) {
-                Text("上班")
-                    .font(TypeRole.sectionCaption)
-                    .foregroundStyle(Palette.textSecondary)
-                    .help("上班时间")
-                TextField("", text: $input, prompt: Text("853").foregroundStyle(Palette.textSecondary))
-                    .font(TodayFont.workInput)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 60, height: 26)
-                    .textFieldStyle(.plain)
-                    .foregroundStyle(Palette.text)
-                    // 平涂の代わりに混凝土に焼いた小さな遮喷の枠(64×26)
-                    .background { BakedSlice(id: "input-frame-small-night", fallback: Palette.cellPastFill) }
-                    .onSubmit(save)
-                    .help("8:53 上班就输入 853，按回车")
-                if editing {
-                    Button("取消") {
-                        editing = false
-                        error = nil
-                    }
-                    .buttonStyle(BareButtonStyle())
-                    .font(TypeRole.caption)
-                }
-            }
-            .fixedSize()
-        }
-    }
-
-    /// 「3:12」(時:分)
-    static func clock(_ seconds: TimeInterval) -> String {
-        let minutes = max(0, Int(seconds) / 60)
-        return String(format: "%d:%02d", minutes / 60, minutes % 60)
-    }
-
-    private func save() {
-        if let message = coordinator.setWorkBegan(input) {
-            error = message
-        } else {
-            error = nil
-            editing = false
-            input = ""
-        }
     }
 }
 
@@ -394,12 +245,6 @@ private struct TodayView: View {
                 selectedMeetingID = id == next?.id ? nil : id
             }
             .padding(.top, 14)
-
-            // 日程と任务のあいだの継ぎ目(隙間の中だけ。字は横切らない)
-            ConcreteSeam()
-                .frame(height: TodayLayout.seamGap)
-
-            TodayTaskList(coordinator: coordinator)
         }
     }
 }
@@ -1131,7 +976,7 @@ private struct TodayCalendarAccessHero: View {
                     .font(TypeRole.cardTitle)
                     .foregroundStyle(Palette.text)
                     .creatureAvoid()
-                Text("用来显示会议、提前提醒，以及查找シャチョケン")
+                Text("用来显示会议和提前提醒")
                     .font(TypeRole.caption)
                     .foregroundStyle(Palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1266,7 +1111,7 @@ private struct TodayNowNotch: View {
 
 // MARK: - 区切りの一行
 
-/// 「日程 3」「任务 2」(12pt の次要色、数は等幅)
+/// 「日程 3」(12pt の次要色、数は等幅)
 private struct TodaySectionCaption: View {
     let title: String
     let count: Int
@@ -1430,204 +1275,7 @@ private enum TodayTitleCut {
     }
 }
 
-// MARK: - 当前任务(1 つずつが「もの」)
-
-/// 当前任务。各タスクは左のチェックボックスで完成(メモから消す・直後なら撤销)。
-/// 一覧ごとの操作は「任务 N」の行を押して書き換え(テキスト。書くそばから保存するので閉じても消えない)
-private struct TodayTaskList: View {
-    @ObservedObject var coordinator: AppCoordinator
-    @State private var editing = false
-    @State private var draft = ""
-    @State private var captionHovering = false
-
-    var body: some View {
-        let blocks = TaskOutline.blocks(coordinator.settings.taskMemo)
-        VStack(alignment: .leading, spacing: 0) {
-            if editing {
-                HStack(alignment: .center, spacing: 8) {
-                    TodaySectionCaption(title: "任务", count: blocks.count)
-                        .padding(.leading, TodayLayout.captionInset)
-                    Spacer(minLength: 8)
-                    Button("完成") {
-                        coordinator.saveTaskMemo(draft)
-                        editing = false
-                    }
-                    .buttonStyle(SprayButtonStyle(kind: .orangeSmall, height: 34))
-                }
-                TextEditor(text: $draft)
-                    .font(TypeRole.body)
-                    .foregroundStyle(Palette.text)
-                    .scrollContentBackground(.hidden)
-                    .padding(10)
-                    .frame(minHeight: 150)
-                    // 平涂の代わりに混凝土に焼いた遮喷の枠(472×150)
-                    .background { BakedSlice(id: "input-frame-concrete-night", fallback: Palette.cellPastFill) }
-                    .padding(.top, 10)
-                    .onChange(of: draft) { _, text in
-                        coordinator.settings.taskMemo = text
-                    }
-                Text("任务名顶格写，内容用 Tab 缩进（或以「- 」开头），空行分隔任务")
-                    .font(TypeRole.caption)
-                    .foregroundStyle(Palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 6)
-            } else {
-                // 区切りの一行(任务 N)がそのまま書き換えのボタン。悬停で下に焼いた悬停块(「编辑」とは書かない)
-                Button(action: startEditing) {
-                    HStack(alignment: .center, spacing: 8) {
-                        TodaySectionCaption(title: "任务", count: blocks.count)
-                        Spacer(minLength: 8)
-                    }
-                    .padding(.horizontal, TodayLayout.captionInset)
-                    .frame(height: TodayLayout.captionRow)
-                    .background { HoverPlate(active: captionHovering, title: true) }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { captionHovering = $0 }
-                .help("点击编辑")
-                .accessibilityLabel("编辑任务")
-
-                if blocks.isEmpty {
-                    Button(action: startEditing) {
-                        HStack(alignment: .center, spacing: 14) {
-                            HandCheckbox(checked: false)
-                            Text("写下现在在做的事")
-                                .font(Typeface.mixed(14, weight: 600))
-                                .foregroundStyle(Palette.textSecondary)
-                        }
-                        .padding(.horizontal, TodayLayout.captionInset)
-                        .frame(height: 30)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 10)
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
-                            TodayTaskRow(block: block) {
-                                coordinator.completeTask(at: index)
-                            }
-                        }
-                    }
-                    .padding(.top, 10)
-                }
-                if let done = coordinator.lastCompletedTask {
-                    HStack(spacing: 8) {
-                        StencilIconView(icon: .check, size: 12)
-                            .foregroundStyle(Palette.teal)
-                        Text("已完成「\(done.title)」")
-                            .lineLimit(1)
-                        Spacer(minLength: 6)
-                        Button("撤销") { coordinator.undoCompleteTask() }
-                            .buttonStyle(BareButtonStyle())
-                    }
-                    .font(TypeRole.caption)
-                    .foregroundStyle(Palette.textSecondary)
-                    .padding(.horizontal, TodayLayout.captionInset)
-                    .padding(.top, 6)
-                }
-            }
-        }
-    }
-
-    private func startEditing() {
-        draft = coordinator.settings.taskMemo
-        editing = true
-    }
-}
-
-/// タスク 1 つ:左の手刻みのチェックボックスで完成(ホバーで勾选の予告)。タスク名と、中身を 1 行にまとめたもの
-private struct TodayTaskRow: View {
-    let block: TaskOutline.Block
-    let complete: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        let title = block.title ?? block.items.first?.text ?? ""
-        let rest = block.title == nil ? Array(block.items.dropFirst()) : block.items
-        let detail = rest.map(\.text).joined(separator: " · ")
-        HStack(alignment: .top, spacing: 14) {
-            Button(action: complete) {
-                HandCheckbox(checked: hovering)
-                    .padding(.top, 2)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onHover { hovering = $0 }
-            .help("完成（从备忘里移除）")
-            .accessibilityLabel("完成")
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(Typeface.mixed(15, weight: 600, japanese: Typeface.isJapanese(title)))
-                    .foregroundStyle(Palette.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .typesetting(for: title)
-                if !detail.isEmpty {
-                    Text(detail)
-                        .font(Typeface.mixed(12.5, weight: 600, japanese: Typeface.isJapanese(detail)))
-                        .foregroundStyle(Palette.textSecondary)
-                        .lineLimit(2)
-                        .typesetting(for: detail)
-                        .help(rest.map { String(repeating: "  ", count: max(0, $0.depth - 1)) + $0.text }
-                            .joined(separator: "\n"))
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, TodayLayout.captionInset)
-    }
-}
-
-// MARK: - 英語タブの上:近い会議
-
-/// 英語タブを開いていても、開始 30 分前から会議を見失わない(焼いた黒漆の条 472×50 に 1 行。色面は単語カードに譲る)
-private struct TodayMeetingStrip: View {
-    @ObservedObject var coordinator: AppCoordinator
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { context in
-            let now = context.date
-            if let event = NextEventPolicy.currentOrNext(events: coordinator.todayEvents, now: now),
-               event.start.timeIntervalSince(now) < 30 * 60 {
-                let running = event.start <= now
-                let display = HeroPolicy.display(for: event, now: now)
-                let strip = Baked.has("strip-black-night") ? "strip-black-night" : "plate-black-night"
-                HStack(alignment: .center, spacing: 12) {
-                    TodayShout(word: running ? "NOW" : "NEXT")
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(display.value)
-                            .font(TypeRole.time)
-                        Text(TodayHeroUnitText.inline(display.unit))
-                            .font(Typeface.cjk(13, weight: .bold))
-                    }
-                    .foregroundStyle(Palette.text)
-                    .fixedSize()
-                    Text(event.title)
-                        .font(Typeface.mixed(13, weight: 500, japanese: Typeface.isJapanese(event.title)))
-                        .foregroundStyle(Palette.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .typesetting(for: event.title)
-                    Spacer(minLength: 8)
-                    if let url = event.joinURL {
-                        // 黒漆の条の上の小さな橙の喷块
-                        Button("加入会议") { NSWorkspace.shared.open(url) }
-                            .buttonStyle(SprayButtonStyle(kind: .orangeSmall, height: 34))
-                            .help(url.host ?? "加入会议")
-                    }
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 50)
-                .background { BakedSlice(id: strip, fallback: Palette.black) }
-                .padding(.bottom, 16)
-            }
-        }
-    }
-}
-
-// MARK: - 底栏:坐姿・シャチョケン・电源
+// MARK: - 底栏:坐姿・电源
 
 private struct TodayFooter: View {
     @ObservedObject var coordinator: AppCoordinator
@@ -1637,26 +1285,7 @@ private struct TodayFooter: View {
             if coordinator.settings.postureEnabled && coordinator.isWorkingNow {
                 TodayPostureStatus(coordinator: coordinator)
             }
-            if coordinator.calendarAuthorized {
-                TodayShachokenStatus(event: coordinator.nextShachoken,
-                                     keyword: coordinator.settings.shachokenKeywords)
-                    .layoutPriority(-1)
-            }
             Spacer(minLength: 0)
-            // 勤務時間の外(夜・休みの日)だけ:泡澡のあとの日课を始める
-            if !coordinator.isWorkingNow {
-                Button {
-                    coordinator.openRitual()
-                } label: {
-                    HStack(spacing: 6) {
-                        StencilIconView(icon: .play, size: 13)
-                        Text("泡完澡了")
-                            .font(TypeRole.caption)
-                    }
-                }
-                .buttonStyle(BareButtonStyle())
-                .help("开始泡完澡后的日课：跟练视频 → 肩颈拉伸 → 躺着做腹式呼吸")
-            }
             // 設定ボタンは置かない(使うときは ⌘,)。⌘Q はすぐ終了
             Group {
                 Button("设置") { coordinator.openSettings() }
@@ -1725,7 +1354,7 @@ private struct TodayPostureStatus: View {
             // 型を書いておく(三項を足し合わせる式は型推論が重くなる)
             let callNote: String = coordinator.inCall ? "通话中（麦克风或摄像头在用），挂断 1 分钟后再提醒。" : ""
             let dueNote: String = due ? "（该站起来了）" : ""
-            let state: String = standing ? "已站 \(minutes) 分钟，\(dueAt) 坐下。点击打开拉伸步骤"
+            let state: String = standing ? "已站 \(minutes) 分钟，\(dueAt) 坐下。点击打开「坐下了吗？」小窗"
                 : "已坐 \(minutes) 分钟，\(dueAt) 站起来\(dueNote)。点击打开「站起来了吗？」小窗"
             Button {
                 coordinator.openPosturePrompt()
@@ -1758,44 +1387,5 @@ private struct TodayPostureStatus: View {
             .buttonStyle(.plain)
             .help(callNote + state)
         }
-    }
-}
-
-/// 下一次シャチョケン(26卒_新卒社長研修,日历里 90 天内)。一个月只看两三次,所以小小的。
-/// 具体的な日付はここにも出さない(何天后 + 曜日 + 時刻は help に)
-private struct TodayShachokenStatus: View {
-    let event: MeetingEvent?
-    let keyword: String
-    static let weekday = Date.FormatStyle(locale: Theme.weekdayLocale).weekday(.wide)
-    static let time = Date.FormatStyle(date: .omitted, time: .shortened, locale: Theme.locale)
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("シャチョケン")
-                    .font(TodayFont.footer)
-                if let event {
-                    let countdown = NextEventPolicy.dayCountdown(to: event.start, now: context.date)
-                    Text(countdown.value)
-                        .font(countdown.value.allSatisfy(\.isNumber) ? TodayFont.footerDigits : TodayFont.footer)
-                    if !countdown.unit.isEmpty {
-                        Text(countdown.unit)
-                            .font(TodayFont.footer)
-                    }
-                } else {
-                    Text("—")
-                        .font(TodayFont.footer)
-                }
-            }
-            .foregroundStyle(event == nil ? Palette.textSecondary : Palette.text)
-            .lineLimit(1)
-            .help(tooltip)
-        }
-    }
-
-    private var tooltip: String {
-        guard let event else { return "シャチョケン：90 天内没有标题含「\(keyword)」的日程" }
-        return "シャチョケン：\(event.title)\n\(event.start.formatted(Self.weekday).uppercased()) "
-            + "\(event.start.formatted(Self.time)) – \(event.end.formatted(Self.time))"
     }
 }

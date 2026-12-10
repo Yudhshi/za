@@ -16,19 +16,6 @@ enum Theme {
     }
 }
 
-/// タブ 1 つ
-struct TabItem<Value: Hashable>: Identifiable {
-    let value: Value
-    let title: String
-    var badge: Int?
-    /// ⌘ と組み合わせるキー
-    var shortcut: KeyEquivalent?
-    /// 今日の分が終わった(数の代わりに模板の ✓)
-    var done = false
-
-    var id: Value { value }
-}
-
 /// ここを掴むと窓が動く(枠なしの窓で、曜日の行・胶带を持ち手にする)
 struct WindowDragArea: NSViewRepresentable {
     func makeNSView(context: Context) -> DragView { DragView() }

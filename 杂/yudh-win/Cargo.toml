@@ -1,7 +1,0 @@
-[workspace]
-resolver = "2"
-members = ["core", "app/src-tauri"]
-
-[workspace.package]
-edition = "2021"
-license = "MIT"

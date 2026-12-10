@@ -1,7 +1,6 @@
 # Yudh for Mac:コンパイル・テスト(nippo-tests)・Yudh.app を作り、固定の下載地址に置く:
 #   https://github.com/Yudhshi/za/releases/download/yudh-mac-latest/Yudh-mac.zip
-# (リリース yudh-mac-latest をビルドのたびに作り直す)。英語の語表は入れない(教材由来でリポジトリにも無い):
-# 英語タブは同期フォルダの english-library/ を読む。Apple の開発者署名は無い(ad-hoc 署名)
+# (リリース yudh-mac-latest をビルドのたびに作り直す)。Apple の開発者署名は無い(ad-hoc 署名)
 name: Yudh for Mac
 
 on:
@@ -55,6 +54,4 @@ jobs:
 
           安装：解压，把 Yudh.app 拖进「应用程序」。没有 Apple 开发者签名，第一次打开会被拦：
           系统设置 → 隐私与安全性 → 拉到最下面点「仍要打开」。或者在终端执行
-          xattr -dr com.apple.quarantine /Applications/Yudh.app
-
-          这个包里没有英语词表（来自教材，不公开）：英语页会读同步文件夹里的 english-library/（自己编译的 Yudh 同步时写进去的，Windows 也读这里）。"
+          xattr -dr com.apple.quarantine /Applications/Yudh.app"

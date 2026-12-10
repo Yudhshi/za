@@ -22,12 +22,6 @@ enum Palette {
     static let meetingCellPast = Theme.rgb(0x7E8286)
     static let cellEmptyStroke = Theme.rgb(0x80858A)
     static let cellPastFill = Theme.rgb(0x1F2124)
-    static let disabledFill = Theme.rgb(0x45494D)
-    static let disabledText = Theme.rgb(0xA3A7AA)
-
-    // 白漆の単語卡の上
-    static let cardText = Theme.rgb(0x161615)
-    static let cardTextSecondary = Theme.rgb(0x2A2926)
 
     // 牛皮紙(坐站の小窓)の上
     static let kraftText = Theme.rgb(0x161615)
@@ -49,16 +43,12 @@ enum Turf {
     static let xxl: CGFloat = 22
 
     static let topRow: CGFloat = 40
-    static let tabHeight: CGFloat = 32
     static let scheduleRow: CGFloat = 40
     static let selectedBar: CGFloat = 6
     static let iconButton: CGFloat = 38
     static let primaryButton: CGFloat = 54
     static let heroButton = CGSize(width: 120, height: 50)
-    static let ratingButton: CGFloat = 52
-    static let optionButton: CGFloat = 56
     static let popupButton: CGFloat = 50
-    static let checkbox: CGFloat = 17
 }
 
 // MARK: - 曜日の神兽(名前・文化・説明は画面のどこにも出さない)
@@ -75,8 +65,6 @@ enum Myth {
 
     /// 静の主角卡の第二の模板(灰漆)
     static func heroCreature(for date: Date) -> String { "creature-\(dayKey(for: date))-grey" }
-    /// 英語 20/20 の奖章(青漆。切り角の黒い底板の上)
-    static func badgeCreature(for date: Date) -> String { "creature-\(dayKey(for: date))-teal" }
     /// 坐站小窓の牛皮纸の淡い残影(彩蛋)
     static func ghostCreature(for date: Date) -> String { "kraft-ghost-\(dayKey(for: date))" }
 }

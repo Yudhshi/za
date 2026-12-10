@@ -1,7 +1,7 @@
-# 英語タブの素材(教材由来の語表を含むので公開リポジトリには載せない。scripts/import-english.mjs で生成)
+# 以前の英語タブの素材(2026-12-10 に廃止。教材由来の語表なので、手元に残っていても公開リポジトリには載せない)
 Resources/English/
 
-# 構建産物(dist/Yudh.app には Resources/English の語表が同梱されるので、公開リポジトリには絶対に載せない)
+# 構建産物
 .build/
 .swiftpm/
 dist/

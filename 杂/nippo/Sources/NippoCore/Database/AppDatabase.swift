@@ -22,7 +22,7 @@ public struct AppDatabase {
     }
 
     /// 適用済みマイグレーションは消さない(既存 DB の整合のため)。
-    /// note / checklist_item / punch_record / transcript_line は機能廃止後も既存データ保全のため残すが、もう読み書きしない
+    /// note / checklist_item / punch_record / transcript_line / english_card / english_log / sync_event は機能廃止後も既存データ保全のため残すが、もう読み書きしない
     private static var migrator: DatabaseMigrator {
         var m = DatabaseMigrator()
         m.registerMigration("v1") { db in
@@ -66,7 +66,7 @@ public struct AppDatabase {
             }
         }
         m.registerMigration("v5") { db in
-            // 英語タブ(2026-09-29):カードごとの復習状態と、答えた記録
+            // 英語タブ(2026-09-29。2026-12-10 に廃止、表は既存データのため残す):カードごとの復習状態と、答えた記録
             try db.create(table: "english_card") { t in
                 t.column("id", .text).primaryKey()         // "vocab:b1-0807" など
                 t.column("kind", .text).notNull()          // "vocab" / "para" / "spell"
@@ -100,8 +100,7 @@ public struct AppDatabase {
                 t.column("json", .text).notNull()
                 t.column("local", .boolean).notNull().defaults(to: true)
             }
-            // 同期より前からあったカードと記録を、出来事として写しておく(再生で同じ状態になるように)
-            try EnglishStore.backfillHistory(db)
+            // (英語タブは 2026-12-10 に廃止。表は既存データのため残すが、もう読み書きしない)
         }
         return m
     }
