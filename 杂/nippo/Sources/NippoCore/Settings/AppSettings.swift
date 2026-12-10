@@ -10,15 +10,17 @@ public final class AppSettings: ObservableObject {
     }
 
     /// 設定の版(保存が無い = 0:前の版)。片付けを一度だけにするため
-    static let settingsVersion = 2
+    static let settingsVersion = 3
 
-    /// 2026-12-10 に廃止した機能(出勤時刻・いまのタスク・シャチョケン・拉伸・腹式呼吸・日课・英語の同期)の保存値を消す(一度だけ)
+    /// 2026-12-10 に廃止した機能と、使わなくなった窓の位置(出勤時刻・いまのタスク・シャチョケン・拉伸・腹式呼吸・日课・英語の同期)の保存値を消す(一度だけ)
     static let retiredKeys = [
         "workBeganTime", "workBeganDay", "taskMemo", "shachokenKeywords",
         "fixedStretches", "stretches", "lastStretchIndex", "breathHabit", "breathLog",
         "ritualVideos", "ritualStretches", "ritualStrength", "ritualFloor", "ritualStrengthOn",
         "ritualStrengthLog", "ritualLog", "syncRoot", "agendaExport", "libraryExport",
         "habitsWrittenPath", "deviceName",
+        // 2026-12-10 v13.5:面板と小窓は左上に固定(動かした位置は使わない)
+        "postureTopLeft", "panelVisibleTopLeft", "panelTopLeft",
     ]
 
     private func migrate() {
@@ -87,19 +89,20 @@ public final class AppSettings: ObservableObject {
 
     public var standMinutes: Int { BreakReminder.planStandMinutes }
 
-    /// 自分で動かした坐站の小窓の左上(画面の座標)。nil = マウスのある画面の上部中央。再起動しても同じ所に出す
-    public var postureTopLeft: CGPoint? {
-        get {
-            guard let xy = d.array(forKey: "postureTopLeft") as? [Double], xy.count == 2 else { return nil }
-            return CGPoint(x: xy[0], y: xy[1])
-        }
-        set {
-            if let point = newValue {
-                d.set([Double(point.x), Double(point.y)], forKey: "postureTopLeft")
-            } else {
-                d.removeObject(forKey: "postureTopLeft")
-            }
-        }
+    /// 喝水提醒(勤務時間に 60 分ごと「喝口水」)
+    public var waterEnabled: Bool {
+        get { d.object(forKey: "waterEnabled") as? Bool ?? true }
+        set { d.set(newValue, forKey: "waterEnabled"); objectWillChange.send() }
+    }
+
+    /// 今日飲んだ杯数(waterDay の日の分。日付が変わったら 0 から)
+    public func waterCups(today: String) -> Int {
+        WaterReminder.cups(savedDay: d.string(forKey: "waterDay"), savedCups: d.integer(forKey: "waterCups"), today: today)
+    }
+
+    public func setWaterCups(_ cups: Int, today: String) {
+        d.set(today, forKey: "waterDay")
+        d.set(max(0, cups), forKey: "waterCups")
     }
 
     /// 座っていて 10 分以内に会議が始まるとき「站着开会？」と聞く(立って会議に出るのが好み)

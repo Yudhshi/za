@@ -66,7 +66,17 @@ final class AppCoordinator: ObservableObject {
             posturePanel.update()
         }
     }
+    /// 喝水(AppCoordinator+Water.swift)。今日の杯数、最後に飲んだ時刻(勤務の始まり)、「20 分钟后」の期限
+    @Published var waterCups = 0
+    var lastDrinkAt = Date()
+    var waterSnoozedUntil: Date?
+    /// 「喝口水」の小窓を出している(坐站の小窓が先)
+    @Published var waterPrompt = false {
+        didSet { if waterPrompt != oldValue { posturePanel.update() } }
+    }
     lazy var posturePanel = PosturePanelController(coordinator: self)
+    /// 左上の面板(小窓はその下に並べる)。AppDelegate が渡す
+    weak var mainPanel: MainPanelController?
     private lazy var settingsWindow = SettingsWindowController(coordinator: self)
     let calendarProvider: CalendarProviding = EventKitCalendar()
     private var timer: Timer?
@@ -98,6 +108,7 @@ final class AppCoordinator: ObservableObject {
                           + "(\(info?["CFBundleVersion"] as? String ?? "-"))")
         dbNotes.forEach { AppLog.shared.log("app", $0) }
         quietDays = QuietDayChecker(db: db)
+        waterCups = settings.waterCups(today: DayKey.key(for: Date()))
 
         if Bundle.main.bundleIdentifier != nil {
             // 2026-09-29 に Nippo.app → Yudh.app へ改名。ログイン項目を新しい場所で登録し直す(一度だけ)
@@ -165,6 +176,11 @@ final class AppCoordinator: ObservableObject {
             if inCall { inCall = false }
             promptAfterMeeting = false
             if posturePrompt != nil { posturePrompt = nil }
+            // 喝水も計り直す(眠っていたあいだの分は数えない)。日付が変わったら杯数は 0 から
+            lastDrinkAt = now
+            waterSnoozedUntil = nil
+            if waterPrompt { waterPrompt = false }
+            waterCups = settings.waterCups(today: DayKey.key(for: now))
         }
         lastTickAt = now
 
@@ -179,6 +195,8 @@ final class AppCoordinator: ObservableObject {
         if working && !wasWorking {
             posture = .sitting
             resetPostureTimer(now: now)
+            lastDrinkAt = now
+            waterSnoozedUntil = nil
         }
         wasWorking = working
 
@@ -228,6 +246,8 @@ final class AppCoordinator: ObservableObject {
 
         // 座り/立ちの切り替え(勤務日の勤務時間のみ・会議中は後回し)
         checkPosture(now: now)
+        // 喝水(坐站の小窓が出ていなければ)
+        checkWater(now: now, working: working)
     }
 
     private var eventsRefreshInFlight = false

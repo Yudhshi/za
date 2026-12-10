@@ -4,8 +4,7 @@ import SwiftUI
 import NippoCore
 
 /// Yudh(旧 Nippo)。モジュール名・保存先・バンドル ID は既存の設定と権限を保つため Nippo のまま。
-/// 常駐アプリ:状態バーの項目と面板(画面中央の浮いた窓)は AppDelegate が AppKit で組む。
-/// MenuBarExtra(.window) は状態バーの真下にしか出せず動かせないので使わない
+/// 常駐アプリ:状態バーの項目と面板(画面左上の浮いた窓)は AppDelegate が AppKit で組む
 @main
 struct NippoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
@@ -28,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.coordinator = coordinator
         let panel = MainPanelController(coordinator: coordinator)
         self.panel = panel
+        coordinator.mainPanel = panel
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem = item

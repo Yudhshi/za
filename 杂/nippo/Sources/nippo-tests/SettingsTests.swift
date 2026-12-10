@@ -49,9 +49,12 @@ func runSettingsTests() {
         d.set("转肩\n向后转 10 次", forKey: "stretches")
         d.set(["2026-10-01": 1], forKey: "breathLog")
         d.set("/tmp/sync", forKey: "syncRoot")
+        d.set([640.0, 1100.0], forKey: "postureTopLeft")
+        d.set([12.0, 860.0], forKey: "panelVisibleTopLeft")
         d.set(false, forKey: "meetingStandAsk")
         _ = AppSettings(defaults: d)
-        for key in ["taskMemo", "workBeganTime", "shachokenKeywords", "stretches", "breathLog", "syncRoot"] {
+        for key in ["taskMemo", "workBeganTime", "shachokenKeywords", "stretches", "breathLog", "syncRoot",
+                    "postureTopLeft", "panelVisibleTopLeft"] {
             T.expect(d.object(forKey: key) == nil, "\(key) removed")
         }
         T.expectEqual(AppSettings(defaults: d).meetingStandAsk, false, "settings still in use are kept")
@@ -63,11 +66,13 @@ func runSettingsTests() {
         let e = UserDefaults(suiteName: fresh)!
         defer { e.removePersistentDomain(forName: fresh) }
         let t = AppSettings(defaults: e)
-        T.expectEqual(t.postureTopLeft, nil)
-        t.postureTopLeft = CGPoint(x: 640, y: 1100)
-        T.expectEqual(AppSettings(defaults: e).postureTopLeft, CGPoint(x: 640, y: 1100), "the popup spot survives a restart")
-        t.postureTopLeft = nil
-        T.expectEqual(AppSettings(defaults: e).postureTopLeft, nil)
+        T.expectEqual(t.waterEnabled, true, "water reminder is on by default")
+        T.expectEqual(t.waterCups(today: "2026-12-15"), 0)
+        t.setWaterCups(3, today: "2026-12-15")
+        T.expectEqual(AppSettings(defaults: e).waterCups(today: "2026-12-15"), 3, "cups survive a restart")
+        T.expectEqual(AppSettings(defaults: e).waterCups(today: "2026-12-16"), 0, "a new day starts from zero")
+        t.setWaterCups(-2, today: "2026-12-16")
+        T.expectEqual(t.waterCups(today: "2026-12-16"), 0, "never below zero")
     }
 
     T.run("time parsing with fallback") {
