@@ -68,33 +68,4 @@ func runNextEventTests() {
         let lastSecond = NextEventPolicy.heroCountdown(for: e, now: at(17, 29, 50), calendar: tokyoCalendar)
         T.expectEqual(lastSecond.value, "1", "never shows 0")
     }
-
-    T.run("nextMatching: first unfinished event containing a keyword, width-insensitive") {
-        let now = tokyoDate(2026, 7, 10, 12, 0)
-        func day(_ d: Int, _ title: String, _ h: Int = 14) -> MeetingEvent {
-            MeetingEvent(id: "\(d)-\(title)", title: title,
-                         start: tokyoDate(2026, 7, d, h, 0), end: tokyoDate(2026, 7, d, h + 1, 0),
-                         attendees: [], isAllDay: false)
-        }
-        let events = [day(9, "シャチョケン(先週)"), day(17, "ｼｬﾁｮｹﾝ 事例"), day(14, "シャチョケン"),
-                      day(11, "定例")]
-        T.expectEqual(NextEventPolicy.nextMatching(["シャチョケン"], in: events, now: now)?.id,
-                      "14-シャチョケン")
-        T.expectEqual(NextEventPolicy.nextMatching(["シャチョケン"], in: [day(17, "ｼｬﾁｮｹﾝ 事例")],
-                                                   now: now)?.id, "17-ｼｬﾁｮｹﾝ 事例", "half-width kana")
-        T.expectEqual(NextEventPolicy.nextMatching([""], in: events, now: now)?.id, nil)
-    }
-
-    T.run("dayCountdown: minutes, hours, tomorrow, days, running") {
-        let now = tokyoDate(2026, 7, 10, 12, 0)
-        func c(_ d: Date) -> String {
-            let r = NextEventPolicy.dayCountdown(to: d, now: now, calendar: tokyoCalendar)
-            return r.value + r.unit
-        }
-        T.expectEqual(c(tokyoDate(2026, 7, 10, 12, 25)), "25分後")
-        T.expectEqual(c(tokyoDate(2026, 7, 10, 14, 30)), "2時間後")
-        T.expectEqual(c(tokyoDate(2026, 7, 11, 9, 0)), "明日")
-        T.expectEqual(c(tokyoDate(2026, 7, 14, 9, 0)), "4日後")
-        T.expectEqual(c(tokyoDate(2026, 7, 10, 11, 0)), "開催中")
-    }
 }

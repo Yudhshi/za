@@ -40,51 +40,16 @@ func runBreakReminderTests() {
                                      intervalMinutes: 45), "45 min")
     }
 
-    T.run("stretch blocks: name + steps, blank-line separated, rotation") {
-        let list = BreakReminder.stretches(from: """
-
-          肩回し(約 30 秒)
-          肩を後ろへ回す
-          10 回
-
-
-        あご引き
-        """)
-        T.expectEqual(list.count, 2)
-        T.expectEqual(list[0], BreakReminder.Stretch(name: "肩回し(約 30 秒)",
-                                                     steps: ["肩を後ろへ回す", "10 回"]))
-        T.expectEqual(list[1].steps, [])
-        T.expectEqual(BreakReminder.stretch(at: 3, in: list).name, "あご引き")
-        T.expect(!BreakReminder.stretch(at: 0, in: []).name.isEmpty, "fallback when empty")
-    }
-
-    T.run("defaults: 7 gentle stretches, each with concrete steps, nothing overhead") {
-        let defaults = BreakReminder.stretches(from: BreakReminder.defaultStretches)
-        T.expectEqual(defaults.count, 7)
-        T.expect(defaults.allSatisfy { $0.steps.count >= 2 }, "every default has steps")
-        T.expect(!BreakReminder.defaultStretches.contains("頭の上")
-                 && !BreakReminder.defaultStretches.contains("バンザイ"), "no overhead moves")
-    }
-
-    T.run("body: numbered steps, optional extra line, caution last") {
-        let s = BreakReminder.Stretch(name: "肩甲骨寄せ(約 1 分)", steps: ["腕を下ろす", "肩甲骨を寄せる"])
-        T.expectEqual(BreakReminder.body(for: s), "① 腕を下ろす\n② 肩甲骨を寄せる\n※しびれ・痛みが出たら中止")
-        T.expectEqual(BreakReminder.body(for: s, extra: "水を一杯"),
-                      "① 腕を下ろす\n② 肩甲骨を寄せる\n水を一杯\n※しびれ・痛みが出たら中止")
-    }
-
-    T.run("desiredPrompt: ask when due, keep the standing guide, hide in Meet") {
+    T.run("desiredPrompt: ask when due, hide in Meet") {
         let now = tokyoDate(2026, 10, 1, 10, 0)
         let past = now.addingTimeInterval(-60), later = now.addingTimeInterval(600)
-        func d(_ p: BreakReminder.Posture, _ c: BreakReminder.Prompt?, due: Date,
-               meeting: Bool = false) -> BreakReminder.Prompt? {
-            BreakReminder.desiredPrompt(posture: p, current: c, now: now, dueAt: due, inMeeting: meeting)
+        func d(_ p: BreakReminder.Posture, due: Date, meeting: Bool = false) -> BreakReminder.Prompt? {
+            BreakReminder.desiredPrompt(posture: p, now: now, dueAt: due, inMeeting: meeting)
         }
-        T.expectEqual(d(.sitting, nil, due: past), .askStand)
-        T.expectEqual(d(.standing, .standing, due: past), .askSit, "standing time is up")
-        T.expectEqual(d(.standing, .standing, due: later), .standing, "guide stays while standing")
-        T.expectEqual(d(.sitting, .askStand, due: later), nil, "snoozed / away → close")
-        T.expectEqual(d(.sitting, nil, due: past, meeting: true), nil, "never during Meet")
-        T.expectEqual(d(.standing, .standing, due: later, meeting: true), nil, "guide hides in Meet")
+        T.expectEqual(d(.sitting, due: past), .askStand)
+        T.expectEqual(d(.standing, due: past), .askSit, "standing time is up")
+        T.expectEqual(d(.standing, due: later), nil, "nothing while standing")
+        T.expectEqual(d(.sitting, due: later), nil, "snoozed / away → close")
+        T.expectEqual(d(.sitting, due: past, meeting: true), nil, "never during Meet")
     }
 }

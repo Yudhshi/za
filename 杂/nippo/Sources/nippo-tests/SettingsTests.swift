@@ -23,27 +23,11 @@ func runSettingsTests() {
         s.workEndTime = "junk"
         T.expect(!s.isWithinWorkHours(tokyoDate(2026, 10, 1, 18, 30), calendar: tokyoCalendar), "bad end falls back to 18:00")
 
-        T.expectEqual(s.workBeganTime, nil)
-        T.expectEqual(s.workBeganDay, nil)
-        s.workBeganTime = "08:53"
-        s.workBeganDay = "2026-09-29"
-        T.expectEqual(AppSettings(defaults: d).workBeganTime, "08:53")
-        T.expectEqual(AppSettings(defaults: d).workBeganDay, "2026-09-29")
-
-        T.expectEqual(s.taskMemo, "")
-        s.taskMemo = "事例公開\n\t- 電話"
-        T.expectEqual(AppSettings(defaults: d).taskMemo, "事例公開\n\t- 電話")
-        T.expectEqual(s.shachokenKeywords, "シャチョケン")
-
         T.expectEqual(s.postureEnabled, true)
         T.expectEqual(s.sitMinutes, 45)
         T.expectEqual(s.standMinutes, 15)
-        T.expectEqual(s.stretches, BreakReminder.defaultStretches)
         s.sitMinutes = 30
-        s.stretches = "肩回し"
         T.expectEqual(AppSettings(defaults: d).sitMinutes, 30)
-        T.expectEqual(AppSettings(defaults: d).stretches, "肩回し")
-        T.expectEqual(s.lastStretchIndex, 0)
     }
 
     T.run("time parsing with fallback") {

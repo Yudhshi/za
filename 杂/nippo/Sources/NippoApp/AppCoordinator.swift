@@ -11,11 +11,6 @@ final class AppCoordinator: ObservableObject {
 
     @Published var todayEvents: [MeetingEvent] = []
     @Published var statusBarTitle: String?
-    /// 次のシャチョケン(90 日先まで。件名キーワードは設定で変更可)
-    @Published var nextShachoken: MeetingEvent?
-    private var shachokenFetchedAt: Date?
-    private var shachokenInFlight = false
-
     // 座り/立ちの切り替え(AppCoordinator+Posture.swift)。extension は stored property を持てないのでここに置く
     @Published var posture: BreakReminder.Posture = .sitting
     @Published var postureSince = Date()
@@ -23,11 +18,6 @@ final class AppCoordinator: ObservableObject {
     private var wasWorking = false
     /// 画面上部の小窓(nil で閉じる)。変わるたびに小窓を出し入れ・サイズ調整する
     @Published var posturePrompt: BreakReminder.Prompt? {
-        didSet { posturePanel.update() }
-    }
-    @Published var promptStretch = BreakReminder.Stretch(name: "", steps: [])
-    /// 手順の何番目か(steps.count = 完了)
-    @Published var stretchStep = 0 {
         didSet { posturePanel.update() }
     }
     lazy var posturePanel = PosturePanelController(coordinator: self)
@@ -57,12 +47,16 @@ final class AppCoordinator: ObservableObject {
         NotificationService.shared.requestPermission()
         // 打刻機能は 2026-09-29 に廃止。旧版が OS に予約した退勤リマインドを掃除する
         NotificationService.shared.cancelPending(prefix: "nippo-punch")
+        // 出勤時刻・いまのタスク・次のシャチョケン・ストレッチは 2026-12-10 に廃止。残った設定値を消す
+        for key in ["workBeganTime", "workBeganDay", "taskMemo", "shachokenKeywords",
+                    "stretches", "lastStretchIndex"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
         Task { [weak self] in
             let ok = await self?.calendarProvider.requestAccess() ?? false
             await MainActor.run {
                 self?.calendarAuthorized = ok
                 self?.refreshTodayEvents()
-                self?.refreshShachoken(force: true)
             }
         }
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -84,7 +78,6 @@ final class AppCoordinator: ObservableObject {
         // メニューの会議一覧はお休みの日でも更新する。
         // 会議リマインドは OS 予約制(scheduleMeetingReminders):スリープで時刻を跨いでも届く
         refreshTodayEvents()
-        refreshShachoken()
 
         // 座り/立ちの切り替え(勤務日の勤務時間のみ・会議中は後回し)
         checkPosture(now: now)
@@ -107,34 +100,6 @@ final class AppCoordinator: ObservableObject {
                 self.scheduleMeetingReminders(for: events)
             }
         }
-    }
-
-    /// 次のシャチョケンを 90 日先まで探す。範囲が広いので 10 分に 1 回まで(メニューを開いたときは即時)
-    func refreshShachoken(force: Bool = false) {
-        guard calendarAuthorized, !shachokenInFlight else { return }
-        if !force, let at = shachokenFetchedAt, Date().timeIntervalSince(at) < 600 { return }
-        shachokenInFlight = true
-        let provider = calendarProvider
-        let keywords = settings.shachokenKeywords
-            .components(separatedBy: CharacterSet(charactersIn: ",、,"))
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        Task.detached(priority: .utility) { [weak self] in
-            let now = Date()
-            let events = provider.events(from: Calendar.current.startOfDay(for: now),
-                                         to: now.addingTimeInterval(90 * 24 * 3600))
-            let next = NextEventPolicy.nextMatching(keywords, in: events, now: now)
-            await MainActor.run {
-                guard let self else { return }
-                self.nextShachoken = next
-                self.shachokenFetchedAt = Date()
-                self.shachokenInFlight = false
-            }
-        }
-    }
-
-    func saveTaskMemo(_ text: String) {
-        settings.taskMemo = text
-        objectWillChange.send()
     }
 
     /// 予約済みの会議リマインド(ID → 内容)。30 秒ごとの再計算で同じ予約を積み直さない
@@ -176,30 +141,6 @@ final class AppCoordinator: ObservableObject {
     /// お休みの日の理由(週末/祝日/設定の休暇日)。勤務日なら nil。カレンダーの予定は見ない
     var quietReasonToday: String? {
         (try? quietDays.reason(for: Date()))?.rawValue
-    }
-
-    /// 今日の出勤時刻(手入力)。未入力・前日以前の入力なら nil
-    var workBeganAt: Date? {
-        guard settings.workBeganDay == DayKey.key(for: Date()),
-              let text = settings.workBeganTime,
-              let (h, m) = WorkStart.parse(text) else { return nil }
-        return Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: Date())
-    }
-
-    /// 「853」などを今日の出勤時刻として保存する。失敗したら理由を返す
-    func setWorkBegan(_ text: String) -> String? {
-        guard let (h, m) = WorkStart.parse(text) else {
-            return "時刻を読めませんでした(例:8:53 なら 853)"
-        }
-        guard let date = Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: Date()),
-              date <= Date() else {
-            return "これからの時刻は入力できません"
-        }
-        settings.workBeganTime = String(format: "%02d:%02d", h, m)
-        settings.workBeganDay = DayKey.key(for: Date())
-        objectWillChange.send()
-        AppLog.shared.log("work", "began \(settings.workBeganTime ?? "")")
-        return nil
     }
 
     /// 勤務日か(会議リマインドを出す日)
