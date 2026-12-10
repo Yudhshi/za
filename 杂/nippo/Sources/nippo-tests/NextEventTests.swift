@@ -55,6 +55,13 @@ func runNextEventTests() {
         // 次がなければ nil
         T.expectEqual(NextEventPolicy.statusTitle(events: [], now: now1), nil)
     }
+}
+
+func runHeroPolicyTests() {
+    print("HeroPolicy")
+    let base = tokyoDate(2026, 10, 1, 14, 0)
+    let e = MeetingEvent(id: "m", title: "Design review", start: base, end: base.addingTimeInterval(3600),
+                         attendees: [], isAllDay: false)
 
     T.run("phase: calm until 10 min before, event, 00 for the first minute, event, ended") {
         T.expectEqual(HeroPolicy.phase(for: e, now: base.addingTimeInterval(-601)), .calm)
